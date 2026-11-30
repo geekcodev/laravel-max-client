@@ -32,7 +32,8 @@ $app->make(Kernel::class)
 // --- 3. Что и как пишется ---
 // Запрос:  INFO  Incoming MAX request  {method, url, ip, user_agent[, body]}
 // Ответ:   INFO/ WARNING / ERROR  MAX response  {status, duration_ms[, body]}
-// Уровень ответа: 2xx→info, 4xx→warning, 5xx→error.
+// Уровень ответа: 2xx/3xx→info, 4xx→warning, 5xx→error
+// (3xx — штатный POST-redirect-GET мини-приложений, не сбой).
 // X-Request-ID из запроса проксируется в ответ.
 // handle в HandleMaxUpdateJob пишет start/finish/failed (update_type,
 // user_id, chat_id) — переносятся как есть.

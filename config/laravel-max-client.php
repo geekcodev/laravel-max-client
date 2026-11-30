@@ -284,9 +284,12 @@ return [
     | вручную в списке middleware роута.
     |
     | channel — канал Laravel; если не определён — fallback_channel, затем stack.
+    | Уровни ответа: 2xx/3xx → info, 4xx → warning, 5xx → error (3xx — штатный
+    | POST-redirect-GET мини-приложений, не сбой).
     | log_request_body / log_response_body — включать тело (OWASP A09: тело и
     | возможные секреты логируются только при явном включении). Секретные ключи
-    | в теле (token, secret, password и т.п.) всегда маскируются.
+    | в теле и query (token, secret, password, WebAppData, hash и т.п.) всегда
+    | маскируются.
     | exclude_*_paths — пути, для которых тело/логирование пропускается
     | (LIKE-сравнение по подстроке, как в Laravel request path()).
     |
