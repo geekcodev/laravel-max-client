@@ -84,7 +84,7 @@ final class LogMaxRequestsMiddleware
     {
         $data = [
             'method' => $request->method(),
-            'url' => $request->fullUrl(),
+            'url' => $this->logUrl($request),
             'ip' => $request->ip(),
             'user_agent' => $request->userAgent(),
         ];
@@ -111,7 +111,7 @@ final class LogMaxRequestsMiddleware
     {
         $data = [
             'method' => $request->method(),
-            'url' => $request->fullUrl(),
+            'url' => $this->logUrl($request),
             'status' => $response->getStatusCode(),
             'duration_ms' => round($durationMs, 2),
         ];
@@ -135,9 +135,31 @@ final class LogMaxRequestsMiddleware
             }
         }
 
-        $level = $response->isSuccessful() ? 'info' : ($response->isClientError() ? 'warning' : 'error');
+        // 3xx — штатный POST-redirect-GET мини-приложений, а не сбой:
+        // понижаем до info, иначе каждый редирект попадает в ERROR и в alert-канал.
+        $level = match (true) {
+            $response->isServerError() => 'error',
+            $response->isClientError() => 'warning',
+            default => 'info',
+        };
 
         $logger->log($level, 'MAX response', $data);
+    }
+
+    /**
+     * URL без секретов в query: WebAppData несёт пользователя и подписанный
+     * hash, поэтому значения чувствительных параметров маскируются.
+     */
+    private function logUrl(Request $request): string
+    {
+        $query = $request->query();
+        $query = is_array($query) ? $this->maskSensitiveData($query) : [];
+
+        if ($query === []) {
+            return $request->url();
+        }
+
+        return $request->url().'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
@@ -152,6 +174,9 @@ final class LogMaxRequestsMiddleware
             // Персональные данные из подтверждённого контакта и содержимое vCard
             // попадают в тело апдейта, а логировать их нельзя (A09).
             'phone', 'vcf_info', 'vcf_phone',
+            // Query мини-приложения: WebAppData = пользователь + подписанный hash,
+            // hash — сам артефакт аутентификации.
+            'webappdata', 'hash',
         ];
 
         foreach ($data as $key => $value) {

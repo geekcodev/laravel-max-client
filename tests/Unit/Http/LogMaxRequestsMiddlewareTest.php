@@ -234,6 +234,38 @@ final class LogMaxRequestsMiddlewareTest extends TestCase
         $this->assertSame('error', $this->logged[1][0]);
     }
 
+    public function testRedirectResponseIsLoggedAsInfo(): void
+    {
+        $this->enableLogging();
+
+        $this->handle(static fn (): Response => new Response('', 302));
+
+        $this->assertSame('info', $this->logged[1][0]);
+        $this->assertSame(302, $this->logged[1][2]['status']);
+    }
+
+    public function testMasksSensitiveQueryParametersInUrl(): void
+    {
+        $this->enableLogging();
+
+        $request = Request::create('/webapp', 'GET', [
+            'WebAppData' => 'query_id=1&hash=secret',
+            'hash' => 'deadbeef',
+            'page' => '2',
+        ]);
+
+        $this->handle(static fn (): Response => new Response('ok'), $request);
+
+        $requestUrl = $this->logged[0][2]['url'];
+        $responseUrl = $this->logged[1][2]['url'];
+
+        foreach ([$requestUrl, $responseUrl] as $url) {
+            $this->assertStringContainsString('page=2', $url);
+            $this->assertStringNotContainsString('query_id', $url);
+            $this->assertStringNotContainsString('deadbeef', $url);
+        }
+    }
+
     public function testProxiesXRequestId(): void
     {
         $request = Request::create('/max/webhook', 'POST');
